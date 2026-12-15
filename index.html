@@ -1,0 +1,1605 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff4fa">
+  <title>Avatar Alice — Meu Ateliê</title>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink:#493b60;
+      --muted:#83768f;
+      --pink:#f5a6c8;
+      --lilac:#b8a4eb;
+      --mint:#a9dfca;
+      --shadow:0 16px 38px rgba(89,65,112,.12);
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0;
+      min-height:100vh;
+      color:var(--ink);
+      font-family:"Trebuchet MS",system-ui,sans-serif;
+      background:
+        radial-gradient(circle at 8% 12%,rgba(255,255,255,.9) 0 3px,transparent 4px),
+        radial-gradient(circle at 88% 18%,rgba(255,255,255,.8) 0 4px,transparent 5px),
+        linear-gradient(145deg,#fff3f8,#f2efff 56%,#e9f8f2);
+      background-size:64px 64px,82px 82px,auto;
+    }
+    button,input { font:inherit; }
+    button { color:inherit; cursor:pointer; }
+    .app { width:min(1120px,calc(100% - 28px)); margin:auto; padding:24px 0 38px; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:18px; }
+    .brand { display:flex; align-items:center; gap:12px; }
+    .brand-mark {
+      display:grid; width:48px; height:48px; place-items:center;
+      border:3px solid #fff; border-radius:17px;
+      background:linear-gradient(140deg,#ffc6df,#b8acf2); box-shadow:var(--shadow);
+      font-size:1.55rem; transform:rotate(-5deg);
+    }
+    h1 { margin:0; font-size:clamp(1.25rem,3vw,1.8rem); line-height:1.1; }
+    .subtitle { margin:4px 0 0; color:var(--muted); font-size:.83rem; }
+    .top-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .button {
+      min-height:42px; padding:8px 13px; border:1px solid rgba(255,255,255,.95);
+      border-radius:13px; background:rgba(255,255,255,.82); box-shadow:0 6px 16px rgba(89,65,112,.08);
+      font-size:.82rem; font-weight:900; transition:transform .16s,box-shadow .16s;
+    }
+    .button:hover { transform:translateY(-2px); box-shadow:0 9px 20px rgba(89,65,112,.13); }
+    .button.primary { border-color:transparent; background:linear-gradient(135deg,#ed9fc4,#a99ce0); color:#fff; }
+    .layout { display:grid; grid-template-columns:minmax(0,1.08fr) minmax(330px,.92fr); align-items:start; gap:16px; }
+    .controls-panel { display:grid; }
+    .layout { grid-template-columns:minmax(330px,.82fr) minmax(420px,1.18fr); }
+    .preview-column { width:100%; }
+    .view-actions {
+      display:flex; justify-content:center; gap:8px; margin-top:10px;
+    }
+    .view-actions .button { min-height:38px; }
+    .panel,.preview-card {
+      border:2px solid rgba(255,255,255,.95); border-radius:24px;
+      background:rgba(255,255,255,.82); box-shadow:var(--shadow); backdrop-filter:blur(8px);
+    }
+    .controls-panel { display:grid; gap:12px; padding:16px; }
+    .section { padding:0 0 12px; border-bottom:1px solid rgba(102,80,126,.1); }
+    .section:last-child { padding-bottom:0; border-bottom:0; }
+    .section-heading { display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:8px; }
+    .section h2 { margin:0; font-size:.93rem; }
+    .section-hint { color:var(--muted); font-size:.68rem; }
+    .choice-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+    .choice,.accessory-choice {
+      min-width:0; min-height:42px; padding:7px 8px; border:1px solid #eee7f3;
+      border-radius:12px; background:#fff; font-size:.73rem; font-weight:800;
+      transition:border-color .15s,background .15s,transform .15s;
+    }
+    .choice:hover,.accessory-choice:hover { transform:translateY(-1px); border-color:#c9b9e8; }
+    .choice[aria-pressed="true"],.accessory-choice[aria-pressed="true"] {
+      border-color:#a590d4; background:#f4efff; box-shadow:0 0 0 2px rgba(181,160,225,.16);
+    }
+    .color-grid { display:flex; flex-wrap:wrap; gap:8px; }
+    .color-choice {
+      width:30px; height:30px; padding:0; border:3px solid #fff; border-radius:50%;
+      background:var(--swatch); box-shadow:0 0 0 1px rgba(75,58,98,.2);
+    }
+    .color-choice[aria-pressed="true"] { box-shadow:0 0 0 3px #a590d4; }
+    .color-choice:focus-visible,.choice:focus-visible,.accessory-choice:focus-visible,.button:focus-visible,input:focus-visible {
+      outline:3px solid #8a75c5; outline-offset:2px;
+    }
+    .accessory-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+    .accessory-choice { display:flex; align-items:center; justify-content:center; gap:6px; }
+    .accessory-icon { font-size:1rem; }
+    .identity-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .age-row { display:grid; grid-template-columns:auto minmax(0,1fr) 52px; align-items:center; gap:8px; margin-top:10px; }
+    .age-row input[type="range"] { width:100%; accent-color:#a590d4; }
+    .age-output { min-height:32px; display:grid; place-items:center; border-radius:10px; background:#f4efff; font-size:.75rem; font-weight:900; }
+    .wardrobe-tabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; }
+    .wardrobe-tab { flex:0 0 auto; min-height:38px; padding:7px 9px; border:1px solid #eee7f3; border-radius:11px; background:#fff; font-size:.72rem; font-weight:900; }
+    .wardrobe-tab[aria-pressed="true"] { border-color:#a590d4; background:#f4efff; }
+    .wardrobe-grid { display:grid; grid-template-columns:repeat(5,minmax(72px,1fr)); gap:7px; max-height:238px; overflow-y:auto; padding:3px 2px 2px; }
+    .wardrobe-option { min-height:54px; display:grid; align-content:center; gap:4px; border:1px solid #eee7f3; border-radius:11px; background:#fff; padding:6px; text-align:left; }
+    .wardrobe-option:hover { border-color:#c9b9e8; transform:translateY(-1px); }
+    .wardrobe-option[aria-pressed="true"] { border-color:#a590d4; background:#f4efff; box-shadow:0 0 0 2px rgba(181,160,225,.16); }
+    .wardrobe-swatch { width:100%; height:10px; border-radius:999px; border:1px solid rgba(73,59,96,.12); }
+    .wardrobe-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.64rem; font-weight:900; }
+    [draggable="true"] { cursor:grab; user-select:none; touch-action:manipulation; }
+    [draggable="true"]:active { cursor:grabbing; }
+    .dragging { opacity:.55; transform:scale(.96); }
+    .avatar-stage.drag-over { outline:3px dashed #a590d4; outline-offset:-8px; background:linear-gradient(180deg,#fff2f9,#ece8ff 63%,#dcefe5); }
+    .rotation-control { display:grid; grid-template-columns:auto minmax(0,1fr) 44px; align-items:center; gap:8px; margin:10px 2px 0; }
+    .rotation-control label { color:var(--muted); font-size:.68rem; font-weight:900; }
+    .rotation-control input { width:100%; accent-color:#a590d4; }
+    .rotation-control output { text-align:center; color:var(--muted); font-size:.68rem; font-weight:900; }
+    .preview-column { position:sticky; top:14px; }
+    .preview-card { overflow:hidden; padding:14px; }
+    .preview-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:1px 3px 10px; }
+    .preview-heading h2 { margin:0; font-size:.95rem; }
+    .live-badge { padding:5px 9px; border-radius:999px; background:#effaf4; color:#468b6c; font-size:.66rem; font-weight:900; }
+    .avatar-stage {
+      overflow:hidden; display:grid; place-items:center; min-height:520px; padding:12px 12px 0;
+      border:1px solid rgba(255,255,255,.9); border-radius:19px;
+      background:linear-gradient(180deg,#fff8fc,#efeafe 63%,#dcefe5);
+      perspective:900px;
+    }
+    #avatarCanvas { display:block; width:min(100%,360px); height:500px; touch-action:none; }
+    .avatar-name {
+      margin:12px 0 1px; text-align:center; font-size:1.15rem; font-weight:1000;
+      letter-spacing:.02em;
+    }
+    .name-field { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:8px; margin-top:12px; }
+    .name-field label { font-size:.75rem; font-weight:900; }
+    .name-field input {
+      width:100%; min-width:0; min-height:40px; padding:8px 11px; border:1px solid #e8dfef;
+      border-radius:11px; background:#fff; color:var(--ink);
+    }
+    .status { min-height:1.2em; margin:9px 2px 0; color:var(--muted); font-size:.7rem; }
+    .footer-note { margin:12px 4px 0; color:var(--muted); text-align:center; font-size:.68rem; }
+    @media (max-width:780px) {
+      .app { width:min(640px,calc(100% - 18px)); padding-top:14px; }
+      .layout { grid-template-columns:1fr; }
+      .preview-column { position:static; grid-row:1; }
+      .avatar-stage { min-height:420px; }
+      #avatarCanvas { width:min(88%,340px); height:400px; }
+    }
+    @media (max-width:440px) {
+      .topbar { align-items:flex-start; flex-direction:column; }
+      .top-actions { width:100%; }
+      .top-actions .button { flex:1; }
+      .controls-panel { padding:12px; border-radius:19px; }
+      .choice-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .accessory-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .avatar-stage { min-height:380px; }
+      #avatarCanvas { width:min(96%,310px); height:360px; }
+      .section-hint { max-width:42%; text-align:right; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { scroll-behavior:auto !important; transition-duration:.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🪄</div>
+        <div>
+          <h1>Meu Ateliê de Avatares</h1>
+          <p class="subtitle">Crie um personagem com seu próprio estilo ✨</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="button" id="randomize" type="button">🎲 Surpreenda-me</button>
+        <button class="button" id="reset" type="button">↺ Recomeçar</button>
+        <button class="button primary" id="download" type="button">⬇ Baixar avatar</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section class="panel controls-panel" aria-label="Personalizar personagem">
+        <section class="section">
+          <div class="section-heading"><h2>👧 Identidade</h2><span class="section-hint">Gênero e idade</span></div>
+          <div class="identity-grid">
+            <button class="choice" data-group="gender" data-value="girl" aria-pressed="true">👧 Menina</button>
+            <button class="choice" data-group="gender" data-value="boy" aria-pressed="false">👦 Menino</button>
+          </div>
+          <div class="age-row">
+            <label for="ageRange" class="section-hint">Idade</label>
+            <input id="ageRange" type="range" min="1" max="90" value="12">
+            <output class="age-output" id="ageOutput" for="ageRange">12</output>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading"><h2>🎨 Tom de pele</h2><span class="section-hint">Escolha uma cor</span></div>
+          <div class="color-grid">
+            <button class="color-choice" style="--swatch:#f6d8c6" data-group="skin" data-value="#f6d8c6" aria-label="Pele clara" aria-pressed="true"></button>
+            <button class="color-choice" style="--swatch:#e7b995" data-group="skin" data-value="#e7b995" aria-label="Pele pêssego" aria-pressed="false"></button>
+            <button class="color-choice" style="--swatch:#c98861" data-group="skin" data-value="#c98861" aria-label="Pele bronze" aria-pressed="false"></button>
+            <button class="color-choice" style="--swatch:#985d45" data-group="skin" data-value="#985d45" aria-label="Pele castanha" aria-pressed="false"></button>
+            <button class="color-choice" style="--swatch:#653f34" data-group="skin" data-value="#653f34" aria-label="Pele escura" aria-pressed="false"></button>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading"><h2>👁️ Cor dos olhos</h2><span class="section-hint">Escolha uma cor</span></div>
+          <div class="color-grid">
+            <button class="color-choice" style="--swatch:#3978c8" data-eye-color="#3978c8" aria-label="Olhos azuis" aria-pressed="true"></button>
+            <button class="color-choice" style="--swatch:#4c8f55" data-eye-color="#4c8f55" aria-label="Olhos verdes" aria-pressed="false"></button>
+            <button class="color-choice" style="--swatch:#8b623d" data-eye-color="#8b623d" aria-label="Olhos castanhos" aria-pressed="false"></button>
+            <button class="color-choice" style="--swatch:#a25e72" data-eye-color="#a25e72" aria-label="Olhos violeta" aria-pressed="false"></button>
+            <button class="color-choice" style="--swatch:#7b7b78" data-eye-color="#7b7b78" aria-label="Olhos cinza" aria-pressed="false"></button>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading"><h2>💇 Cabelo</h2><span class="section-hint">Formato e cor</span></div>
+          <div class="choice-grid" style="margin-bottom:9px">
+            <button class="choice" data-group="hairStyle" data-value="long" aria-pressed="true">Longo</button>
+            <button class="choice" data-group="hairStyle" data-value="short" aria-pressed="false">Curtinho</button>
+            <button class="choice" data-group="hairStyle" data-value="curly" aria-pressed="false">Cacheado</button>
+            <button class="choice" data-group="hairStyle" data-value="bun" aria-pressed="false">Coque</button>
+            <button class="choice" data-group="hairStyle" data-value="pony" aria-pressed="false">Rabo alto</button>
+            <button class="choice" data-group="hairStyle" data-value="twins" aria-pressed="false">Twintails</button>
+          </div>
+          <div class="color-grid">
+            <button class="color-choice" style="--swatch:#513747" data-group="hairColor" data-value="#513747" aria-label="Cabelo ameixa" aria-pressed="true"></button>
+            <button class="color-choice" style="--swatch:#9b5638" data-group="hairColor" data-value="#9b5638" aria-label="Cabelo castanho" aria-pressed="false"></button>
+            <button class="color-choice" style="--swatch:#d2a34e" data-group="hairColor" data-value="#d2a34e" aria-label="Cabelo dourado" aria-pressed="false"></button>
+            <button class="color-choice" style="--swatch:#25223a" data-group="hairColor" data-value="#25223a" aria-label="Cabelo azul-noite" aria-pressed="false"></button>
+            <button class="color-choice" style="--swatch:#e7799e" data-group="hairColor" data-value="#e7799e" aria-label="Cabelo rosa" aria-pressed="false"></button>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading"><h2>👗 Guarda-roupa</h2><span class="section-hint">100 opções em cada tipo</span></div>
+          <div class="wardrobe-tabs" id="wardrobeTabs">
+            <button class="wardrobe-tab" data-category="shirts" aria-pressed="true">👕 Camisas</button>
+            <button class="wardrobe-tab" data-category="pants" aria-pressed="false">👖 Calças</button>
+            <button class="wardrobe-tab" data-category="dresses" aria-pressed="false">👗 Vestidos</button>
+            <button class="wardrobe-tab" data-category="shorts" aria-pressed="false">🩳 Shorts</button>
+            <button class="wardrobe-tab" data-category="shoes" aria-pressed="false">👟 Sapatos</button>
+          </div>
+          <div class="wardrobe-grid" id="wardrobeGrid" style="margin-top:8px"></div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading"><h2>💎 Acessórios</h2><span class="section-hint">Pode combinar vários</span></div>
+          <div class="accessory-grid">
+            <button class="accessory-choice" data-accessory="bow" aria-pressed="true"><span class="accessory-icon">🎀</span>Laço</button>
+            <button class="accessory-choice" data-accessory="glasses" aria-pressed="false"><span class="accessory-icon">👓</span>Óculos</button>
+            <button class="accessory-choice" data-accessory="crown" aria-pressed="false"><span class="accessory-icon">👑</span>Coroa</button>
+            <button class="accessory-choice" data-accessory="headphones" aria-pressed="false"><span class="accessory-icon">🎧</span>Fones</button>
+            <button class="accessory-choice" data-accessory="necklace" aria-pressed="false"><span class="accessory-icon">📿</span>Colar</button>
+            <button class="accessory-choice" data-accessory="bag" aria-pressed="false"><span class="accessory-icon">👜</span>Bolsa</button>
+            <button class="accessory-choice" data-accessory="crossclips" aria-pressed="false"><span class="accessory-icon">✖️</span>Presilhas X</button>
+            <button class="accessory-choice" data-accessory="heartclips" aria-pressed="false"><span class="accessory-icon">♡</span>Presilhas</button>
+            <button class="accessory-choice" data-accessory="headband" aria-pressed="false"><span class="accessory-icon">🎗️</span>Tiara xadrez</button>
+            <button class="accessory-choice" data-accessory="wings" aria-pressed="false"><span class="accessory-icon">🪽</span>Asas</button>
+          </div>
+        </section>
+
+        <section class="section">
+          <div class="section-heading"><h2>🌈 Cenário</h2><span class="section-hint">Mude o fundo</span></div>
+          <div class="choice-grid">
+            <button class="choice" data-group="background" data-value="pink" aria-pressed="true">🌸 Jardim</button>
+            <button class="choice" data-group="background" data-value="sky" aria-pressed="false">☁️ Céu</button>
+            <button class="choice" data-group="background" data-value="mint" aria-pressed="false">🌿 Floresta</button>
+            <button class="choice" data-group="background" data-value="night" aria-pressed="false">🌙 Noite</button>
+          </div>
+        </section>
+      </section>
+
+      <aside class="preview-column">
+        <section class="preview-card" aria-label="Prévia do avatar">
+          <div class="preview-heading">
+            <h2>✨ Seu avatar</h2>
+            <span class="live-badge">PRÉVIA AO VIVO</span>
+          </div>
+          <div class="avatar-stage" id="avatarStage"></div>
+          <div class="view-actions" aria-label="Controles da câmera">
+            <button class="button" id="zoomOut" type="button">− Afastar</button>
+            <button class="button" id="resetView" type="button">◎ Centralizar</button>
+            <button class="button" id="zoomIn" type="button">+ Aproximar</button>
+          </div>
+          <div class="rotation-control">
+            <label for="rotationRange">Girar</label>
+            <input id="rotationRange" type="range" min="0" max="360" value="0">
+            <output id="rotationOutput" for="rotationRange">0°</output>
+          </div>
+          <p class="avatar-name" id="avatarName">Luna</p>
+          <div class="name-field">
+            <label for="nameInput">Nome</label>
+            <input id="nameInput" maxlength="24" value="Luna" autocomplete="off">
+          </div>
+          <p class="status" id="status" role="status" aria-live="polite">Seu avatar é só seu — misture as opções e divirta-se!</p>
+        </section>
+        <p class="footer-note">Tudo funciona neste navegador. O avatar não é enviado para nenhum servidor.</p>
+      </aside>
+    </div>
+  </main>
+
+  <script id="legacy-avatar-implementation" type="text/plain">
+    const wardrobeColors = ['#bd8be8','#f28eb5','#69c7ae','#648bd2','#f3bd55','#e97566','#5ca7d8','#7c63b6','#4f7f69','#e89e68'];
+    const makeWardrobe = (category, styles) => {
+      const singular = { pants:'Calça', shirts:'Camisa', dresses:'Vestido', shorts:'Short', shoes:'Sapato' };
+      const items = [];
+      styles.forEach((style, styleIndex) => {
+        wardrobeColors.forEach((color, colorIndex) => {
+          items.push({
+            id:`${category}-${styleIndex}-${colorIndex}`,
+            name:`${singular[category]} ${style} ${colorIndex + 1}`,
+            style,
+            color
+          });
+        });
+      });
+      return items;
+    };
+    const wardrobe = {
+      shirts:makeWardrobe('shirts',['Básica','Listrada','Esportiva','Social','Xadrez','Oversized','Cropped','Frio','Estampa','Botões']),
+      pants:makeWardrobe('pants',['Jeans','Jogger','Social','Cargo','Legging','Saruel','Wide leg','Alfaiataria','Moletom','Esportiva']),
+      dresses:makeWardrobe('dresses',['Charmoso','Rodado','Longo','Camiseta','Festa','Praia','Cinto','Babado','Xadrez','Princesa']),
+      shorts:makeWardrobe('shorts',['Jeans','Esportivo','Bermuda','Praia','Plissado','Moletom','Cargo','Cintura alta','Xadrez','Ciclista']),
+      shoes:makeWardrobe('shoes',['Tênis','Sandália','Bota','Sapato','Slip','Cano alto','Esportivo','Sapatilha','Clássico','Trilha'])
+    };
+
+    const defaults = {
+      skin:'#f6d8c6',
+      hairStyle:'long',
+      hairColor:'#513747',
+      gender:'girl',
+      age:12,
+      background:'pink',
+      outfitMode:'base',
+      rotation:0,
+      shirt:wardrobe.shirts[0],
+      pants:wardrobe.pants[0],
+      dress:wardrobe.dresses[0],
+      shorts:wardrobe.shorts[0],
+      shoes:wardrobe.shoes[0],
+      accessories:new Set()
+    };
+    const state = {
+      skin:defaults.skin,
+      hairStyle:defaults.hairStyle,
+      hairColor:defaults.hairColor,
+      gender:defaults.gender,
+      age:defaults.age,
+      background:defaults.background,
+      outfitMode:defaults.outfitMode,
+      rotation:defaults.rotation,
+      shirt:defaults.shirt,
+      pants:defaults.pants,
+      dress:defaults.dress,
+      shorts:defaults.shorts,
+      shoes:defaults.shoes,
+      accessories:new Set(defaults.accessories)
+    };
+    const backgrounds = {
+      pink:{ fill:'#fff0f7', accent:'#edb8d7', floor:'#f7d8ec' },
+      sky:{ fill:'#eaf5ff', accent:'#a8d7f0', floor:'#d5e9fb' },
+      mint:{ fill:'#e8f7ed', accent:'#a9d8ae', floor:'#d1e8d0' },
+      night:{ fill:'#39375f', accent:'#aaa0ef', floor:'#57537f' }
+    };
+    const stagePalettes = {
+      pink:['#ded2f6','#f8d8ee'],
+      sky:['#d9edff','#e9f6ff'],
+      mint:['#e4f5e6','#d0e9d4'],
+      night:['#39375f','#57537f']
+    };
+    const skinHighlights = { '#f6d8c6':'#ffe9db','#e7b995':'#f6d1b3','#c98861':'#e0a37c','#985d45':'#b97656','#653f34':'#84513f' };
+    const stage = document.querySelector('#avatarStage');
+    const status = document.querySelector('#status');
+
+    function hairMarkup() {
+      if (state.outfitMode === 'base') return '';
+      const color = state.age >= 60 ? '#d9d3d5' : state.hairColor;
+      const style = state.gender === 'boy' && state.hairStyle === 'long' ? 'short' : state.hairStyle;
+      return style === 'long'
+        ? `<path d="M106 132 Q78 183 94 316 Q112 334 132 312 L128 183Z M254 132 Q282 183 266 316 Q248 334 228 312 L232 183Z" fill="${color}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/>`
+        : style === 'curly'
+          ? `<circle cx="91" cy="203" r="24" fill="${color}" stroke="#493b60" stroke-width="5"/><circle cx="269" cy="203" r="24" fill="${color}" stroke="#493b60" stroke-width="5"/><circle cx="98" cy="238" r="21" fill="${color}" stroke="#493b60" stroke-width="5"/><circle cx="262" cy="238" r="21" fill="${color}" stroke="#493b60" stroke-width="5"/>`
+          : style === 'pony'
+            ? `<path d="M226 66 Q286 47 281 114 Q278 144 250 150 Q267 100 226 66Z" fill="${color}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/>`
+          : style === 'twins'
+            ? `<path d="M104 126 Q58 174 66 314 Q85 330 104 300Z M256 126 Q302 174 294 314 Q275 330 256 300Z" fill="${color}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/>`
+          : '';
+    }
+
+    function hairFrontMarkup() {
+      if (state.outfitMode === 'base') return '';
+      const color = state.age >= 60 ? '#d9d3d5' : state.hairColor;
+      const style = state.gender === 'boy' && state.hairStyle === 'long' ? 'short' : state.hairStyle;
+      const capPath = style === 'short'
+        ? 'M104 132 Q92 78 128 55 Q180 24 232 58 Q268 82 256 148 L232 126 Q180 96 128 132Z'
+        : state.hairStyle === 'curly'
+          ? 'M104 132 Q91 82 123 58 Q154 26 187 49 Q220 24 251 61 Q277 84 256 154 L232 128 Q181 98 128 134Z'
+          : state.hairStyle === 'bun'
+            ? 'M104 132 Q92 78 128 55 Q180 24 232 58 Q268 82 256 148 L232 126 Q180 96 128 132Z'
+            : 'M108 126 Q104 69 151 49 Q211 27 248 76 Q258 103 232 128 Q211 102 180 103 Q150 126 120 123Z';
+      const curls = style === 'curly'
+        ? `<circle cx="115" cy="91" r="22" fill="${color}" stroke="#493b60" stroke-width="4"/><circle cx="142" cy="65" r="19" fill="${color}" stroke="#493b60" stroke-width="4"/><circle cx="180" cy="57" r="19" fill="${color}" stroke="#493b60" stroke-width="4"/><circle cx="218" cy="66" r="21" fill="${color}" stroke="#493b60" stroke-width="4"/><circle cx="246" cy="94" r="19" fill="${color}" stroke="#493b60" stroke-width="4"/>`
+        : '';
+      const bun = style === 'bun'
+        ? `<circle cx="181" cy="42" r="30" fill="${color}" stroke="#493b60" stroke-width="4"/>`
+        : '';
+      const pony = style === 'pony'
+        ? `<circle cx="226" cy="63" r="22" fill="${color}" stroke="#493b60" stroke-width="5"/>`
+        : '';
+      return `${curls}${bun}${pony}<path d="${capPath}" fill="${color}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/>`;
+    }
+
+    function outfitMarkup() {
+      const shirt = state.shirt.color;
+      const shirtMarkup = `<path d="M132 238 Q145 228 157 228 L180 246 L203 228 Q216 229 228 240 L251 283 L229 304 L216 286 L224 342 Q180 352 136 342 L144 286 L131 304 L109 283Z" fill="${shirt}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/><path d="M151 238 Q180 258 209 238" fill="none" stroke="#fff4ee" stroke-width="7" stroke-linecap="round"/>`;
+      const pants = state.pants.color;
+      const pantsMarkup = `<path d="M138 330 Q180 321 222 330 L218 405 L185 405 L180 355 L175 405 L142 405Z" fill="${pants}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/><path d="M180 334 V356" stroke="#493b60" stroke-width="4"/>`;
+      const shorts = state.shorts.color;
+      const shortsMarkup = `<path d="M138 330 Q180 321 222 330 L218 362 L185 362 L180 345 L175 362 L142 362Z" fill="${shorts}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/>`;
+      const dress = state.dress.color;
+      const dressMarkup = `<path d="M132 238 Q148 228 160 228 L180 246 L200 228 Q216 229 228 238 L244 283 L224 300 L213 286 L236 392 Q180 416 124 392 L147 286 L136 300 L116 283Z" fill="${dress}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/><path d="M142 288 Q180 306 218 288" fill="none" stroke="#fff4ee" stroke-width="6"/>`;
+      if (state.outfitMode === 'base') return `<path d="M138 330 Q180 321 222 330 L218 362 Q180 374 142 362Z" fill="${skinHighlights[state.skin]}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/>`;
+      if (state.outfitMode === 'dresses') return dressMarkup;
+      if (state.outfitMode === 'shorts') return `${shirtMarkup}${shortsMarkup}`;
+      if (state.outfitMode === 'pants') return `${shirtMarkup}${pantsMarkup}`;
+      return `${shirtMarkup}${pantsMarkup}`;
+    }
+
+    function accessoriesMarkup() {
+      const items = [];
+      if (state.outfitMode === 'base') return '';
+      if (state.accessories.has('bow')) items.push(`<path d="M220 67 Q238 47 247 66 Q248 80 228 81 Q247 88 238 101 Q226 108 218 85 Q207 105 195 96 Q187 83 209 76 Q190 70 199 58 Q210 51 220 67Z" fill="#f28eb5" stroke="#493b60" stroke-width="4" stroke-linejoin="round"/><circle cx="218" cy="78" r="6" fill="#ffe88d" stroke="#493b60" stroke-width="3"/>`);
+      if (state.accessories.has('glasses')) items.push(`<g fill="none" stroke="#493b60" stroke-width="5"><circle cx="151" cy="137" r="19"/><circle cx="209" cy="137" r="19"/><path d="M170 137 Q180 130 190 137 M131 134 L119 130 M229 134 L241 130"/></g>`);
+      if (state.accessories.has('crown')) items.push(`<path d="M145 57 L138 27 L162 44 L180 17 L198 44 L222 27 L215 59Z" fill="#f6cf62" stroke="#493b60" stroke-width="4" stroke-linejoin="round"/><circle cx="180" cy="35" r="5" fill="#f28eb5"/>`);
+      if (state.accessories.has('headphones')) items.push(`<path d="M111 118 Q113 48 180 43 Q247 48 249 118" fill="none" stroke="#493b60" stroke-width="12" stroke-linecap="round"/><path d="M112 113 Q116 56 180 51 Q244 56 248 113" fill="none" stroke="#78cdbd" stroke-width="6" stroke-linecap="round"/><rect x="102" y="108" width="18" height="38" rx="8" fill="#f28eb5" stroke="#493b60" stroke-width="4"/><rect x="240" y="108" width="18" height="38" rx="8" fill="#f28eb5" stroke="#493b60" stroke-width="4"/>`);
+      if (state.accessories.has('necklace')) items.push(`<path d="M151 218 Q180 247 209 218" fill="none" stroke="#f6cf62" stroke-width="6"/><path d="M180 237 L188 247 L180 258 L172 247Z" fill="#f28eb5" stroke="#493b60" stroke-width="3"/>`);
+      if (state.accessories.has('bag')) items.push(`<path d="M245 309 Q265 297 279 317 L291 375 Q266 390 242 375Z" fill="#f6cf62" stroke="#493b60" stroke-width="5"/><path d="M251 315 Q254 284 270 284 Q286 284 286 317" fill="none" stroke="#493b60" stroke-width="5"/><circle cx="266" cy="340" r="5" fill="#f28eb5"/>`);
+      if (state.accessories.has('crossclips')) items.push(`<g stroke="#493b60" stroke-width="4" stroke-linecap="round"><path d="M112 87 l28 28 M140 87 l-28 28 M220 87 l28 28 M248 87 l-28 28"/><circle cx="126" cy="101" r="4" fill="#fff"/><circle cx="234" cy="101" r="4" fill="#fff"/></g>`);
+      if (state.accessories.has('heartclips')) items.push(`<path d="M112 96 C112 82 130 82 134 96 C138 82 156 82 156 96 C156 112 134 120 134 120 C134 120 112 112 112 96Z" fill="#f28eb5" stroke="#493b60" stroke-width="4"/><path d="M204 96 C204 82 222 82 226 96 C230 82 248 82 248 96 C248 112 226 120 226 120 C226 120 204 112 204 96Z" fill="#f28eb5" stroke="#493b60" stroke-width="4"/>`);
+      if (state.accessories.has('headband')) items.push(`<path d="M101 109 Q180 44 259 109" fill="none" stroke="#493b60" stroke-width="9"/><path d="M111 103 Q180 57 249 103" fill="none" stroke="#b43d54" stroke-width="5"/><path d="M127 91 l13 10 l13 -10 l13 10 l13 -10 l13 10 l13 -10 l13 10" fill="none" stroke="#493b60" stroke-width="3"/>`);
+      if (state.accessories.has('wings')) items.push(`<path d="M116 260 Q60 230 73 326 Q98 302 126 326Z M244 260 Q300 230 287 326 Q262 302 234 326Z" fill="#f5efff" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/>`);
+      return items.join('');
+    }
+
+    function baseAvatarMarkup(skin, light, viewMode) {
+      if (viewMode === 'back') return `
+        <ellipse cx="180" cy="154" rx="112" ry="118" fill="url(#skin3d)" stroke="#593b36" stroke-width="7"/>
+        <ellipse cx="70" cy="170" rx="30" ry="34" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="290" cy="170" rx="30" ry="34" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M137 258 Q180 278 223 258 Q222 300 207 318 Q180 334 153 318 Q138 300 137 258Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M144 280 Q105 292 86 337 Q76 361 96 365 Q119 365 130 340 L153 294Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M216 280 Q255 292 274 337 Q284 361 264 365 Q241 365 230 340 L207 294Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6" stroke-linejoin="round"/>
+        <ellipse cx="98" cy="350" rx="18" ry="20" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="262" cy="350" rx="18" ry="20" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M148 324 Q180 340 212 324 L207 384 Q180 405 153 384Z" fill="${light}" stroke="#593b36" stroke-width="6"/>
+        <path d="M152 387 Q138 409 126 438 Q117 465 138 475 Q162 480 170 457 L180 403Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M208 387 Q222 409 234 438 Q243 465 222 475 Q198 480 190 457 L180 403Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="143" cy="475" rx="35" ry="17" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="217" cy="475" rx="35" ry="17" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M129 471 q8 10 25 8 M206 479 q16 2 25 -8" fill="none" stroke="#593b36" stroke-width="4" stroke-linecap="round"/>
+      `;
+      if (viewMode === 'side') return `
+        <ellipse cx="174" cy="154" rx="112" ry="118" fill="url(#skin3d)" stroke="#593b36" stroke-width="7"/>
+        <ellipse cx="271" cy="170" rx="30" ry="34" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="267" cy="172" rx="14" ry="16" fill="#d98c7e" opacity=".7"/>
+        <ellipse cx="139" cy="145" rx="40" ry="49" fill="#fff" stroke="#493b60" stroke-width="5"/>
+        <path d="M142 188 Q149 181 158 190" fill="none" stroke="#493b60" stroke-width="4" stroke-linecap="round"/>
+        <path d="M137 258 Q180 278 223 258 Q222 300 207 318 Q180 334 153 318 Q138 300 137 258Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M144 280 Q105 292 86 337 Q76 361 96 365 Q119 365 130 340 L153 294Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M216 280 Q255 292 274 337 Q284 361 264 365 Q241 365 230 340 L207 294Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6" stroke-linejoin="round"/>
+        <ellipse cx="98" cy="350" rx="18" ry="20" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="262" cy="350" rx="18" ry="20" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M148 324 Q180 340 212 324 L207 384 Q180 405 153 384Z" fill="${light}" stroke="#593b36" stroke-width="6"/>
+        <path d="M152 387 Q138 409 126 438 Q117 465 138 475 Q162 480 170 457 L180 403Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M208 387 Q222 409 234 438 Q243 465 222 475 Q198 480 190 457 L180 403Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="143" cy="475" rx="35" ry="17" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="217" cy="475" rx="35" ry="17" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+      `;
+      return `
+        <ellipse cx="180" cy="154" rx="112" ry="118" fill="url(#skin3d)" stroke="#593b36" stroke-width="7"/>
+        <ellipse cx="70" cy="170" rx="30" ry="34" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="290" cy="170" rx="30" ry="34" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="69" cy="172" rx="14" ry="17" fill="#d98c7e" opacity=".7"/>
+        <ellipse cx="291" cy="172" rx="14" ry="17" fill="#d98c7e" opacity=".7"/>
+        <ellipse cx="137" cy="145" rx="40" ry="49" fill="#fff" stroke="#493b60" stroke-width="5"/>
+        <ellipse cx="223" cy="145" rx="40" ry="49" fill="#fff" stroke="#493b60" stroke-width="5"/>
+        <ellipse cx="124" cy="198" rx="24" ry="12" fill="#f18a91" opacity=".75"/>
+        <ellipse cx="236" cy="198" rx="24" ry="12" fill="#f18a91" opacity=".75"/>
+        <path d="M180 169 q-4 9 -7 13 q7 5 14 0Z" fill="#9e6870" stroke="#493b60" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M165 194 Q180 204 195 194" fill="none" stroke="#493b60" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="180" cy="202" rx="7" ry="4" fill="#b76a78" opacity=".9"/>
+        <path d="M137 258 Q180 278 223 258 Q222 300 207 318 Q180 334 153 318 Q138 300 137 258Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M144 280 Q105 292 86 337 Q76 361 96 365 Q119 365 130 340 L153 294Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M216 280 Q255 292 274 337 Q284 361 264 365 Q241 365 230 340 L207 294Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6" stroke-linejoin="round"/>
+        <ellipse cx="98" cy="350" rx="18" ry="20" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="262" cy="350" rx="18" ry="20" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M148 324 Q180 340 212 324 L207 384 Q180 405 153 384Z" fill="${light}" stroke="#593b36" stroke-width="6"/>
+        <path d="M152 387 Q138 409 126 438 Q117 465 138 475 Q162 480 170 457 L180 403Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M208 387 Q222 409 234 438 Q243 465 222 475 Q198 480 190 457 L180 403Z" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="143" cy="475" rx="35" ry="17" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <ellipse cx="217" cy="475" rx="35" ry="17" fill="url(#skin3d)" stroke="#593b36" stroke-width="6"/>
+        <path d="M129 471 q8 10 25 8 M206 479 q16 2 25 -8" fill="none" stroke="#593b36" stroke-width="4" stroke-linecap="round"/>
+      `;
+    }
+
+    function renderAvatarSvg() {
+      const scene = backgrounds[state.background];
+      const skinLight = skinHighlights[state.skin];
+      const ageScale = state.age <= 5 ? .72 : state.age <= 12 ? .82 : state.age <= 17 ? .91 : state.age >= 70 ? .96 : 1;
+      const agePhase = state.age <= 5 ? 'bebê/criança pequena' : state.age <= 12 ? 'criança' : state.age <= 17 ? 'adolescente' : state.age >= 60 ? 'adulto sênior' : 'adulto';
+      const radians = state.rotation * Math.PI / 180;
+      const turnScale = Math.max(.82, Math.abs(Math.cos(radians)));
+      const turnShift = Math.sin(radians) * 12;
+      const normalizedRotation = ((state.rotation % 360) + 360) % 360;
+      const viewMode = normalizedRotation >= 135 && normalizedRotation <= 225
+        ? 'back'
+        : normalizedRotation >= 45 && normalizedRotation <= 315
+          ? 'side'
+          : 'front';
+      const footMarkup = state.outfitMode === 'base'
+        ? `<ellipse cx="152" cy="449" rx="25" ry="11" fill="${state.skin}" stroke="#493b60" stroke-width="5"/><ellipse cx="208" cy="449" rx="25" ry="11" fill="${state.skin}" stroke="#493b60" stroke-width="5"/>`
+        : `<path d="M140 425 Q154 420 175 431 L176 451 Q156 460 132 449 Q131 436 140 425Z" fill="${state.shoes.color}" stroke="#493b60" stroke-width="5"/><path d="M185 431 Q206 420 220 425 Q229 436 228 449 Q204 460 184 451Z" fill="${state.shoes.color}" stroke="#493b60" stroke-width="5"/>`;
+      const svg = `<svg id="avatarSvg" viewBox="0 0 360 500" role="img" aria-label="Avatar personalizado de corpo inteiro">
+        <defs>
+          <filter id="softShadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#4f3d63" flood-opacity=".18"/></filter>
+          <radialGradient id="eyeIris"><stop offset="0" stop-color="#a6d9ef"/><stop offset=".72" stop-color="#73547d"/><stop offset="1" stop-color="#493b60"/></radialGradient>
+          <linearGradient id="hairShine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6a0bf"/><stop offset=".72" stop-color="${state.hairColor}"/><stop offset="1" stop-color="#9bd7e8"/></linearGradient>
+          <radialGradient id="skin3d" cx="35%" cy="28%" r="75%"><stop offset="0" stop-color="${skinLight}"/><stop offset=".68" stop-color="${state.skin}"/><stop offset="1" stop-color="#c9a78f"/></radialGradient>
+          <linearGradient id="plate3d" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="#d9d8f4"/><stop offset=".7" stop-color="#9d9bbb"/><stop offset="1" stop-color="#6f708e"/></linearGradient>
+        </defs>
+        <rect width="360" height="500" rx="22" fill="${state.background === 'pink' ? '#ffffff' : scene.fill}"/>
+        <circle cx="51" cy="73" r="23" fill="${scene.accent}" opacity=".28"/><circle cx="308" cy="137" r="33" fill="${scene.accent}" opacity=".22"/>
+        <ellipse cx="180" cy="475" rx="82" ry="13" fill="#7f7389" opacity=".12"/>
+        <g fill="${scene.accent}" opacity=".72"><path d="M38 401 q14 -25 28 0 q-14 -7 -28 0Z"/><path d="M284 410 q13 -23 26 0 q-13 -6 -26 0Z"/><circle cx="80" cy="120" r="4"/><circle cx="283" cy="72" r="5"/><path d="M296 236 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5Z"/></g>
+        <ellipse cx="180" cy="427" rx="96" ry="17" fill="#6d547f" opacity=".14"/>
+        <g filter="url(#softShadow)" transform="translate(${180 + turnShift} 427) scale(${turnScale * ageScale} ${ageScale}) translate(-180 -427)">
+          ${state.outfitMode === 'base'
+            ? baseAvatarMarkup(state.skin, skinLight, viewMode)
+            : `${hairMarkup()}
+              <ellipse cx="180" cy="300" rx="72" ry="78" fill="${state.skin}" opacity=".08"/>
+              <path d="M157 205 L157 238 Q180 250 203 238 L203 205Z" fill="${state.skin}" stroke="#493b60" stroke-width="5"/>
+              <path d="M132 247 Q112 256 109 316 Q118 338 145 329 L151 278Z" fill="${state.skin}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/>
+              <path d="M228 247 Q248 256 251 316 Q242 338 215 329 L209 278Z" fill="${state.skin}" stroke="#493b60" stroke-width="5" stroke-linejoin="round"/>
+              ${outfitMarkup()}
+              ${footMarkup}
+              <ellipse cx="180" cy="139" rx="84" ry="92" fill="url(#skin3d)" stroke="#493b60" stroke-width="5"/>
+              ${hairFrontMarkup()}
+              ${accessoriesMarkup()}`}
+        </g>
+      </svg>`;
+      stage.innerHTML = svg;
+      document.querySelector('#avatarName').textContent = document.querySelector('#nameInput').value.trim() || 'Meu Avatar';
+      status.textContent = `${state.gender === 'girl' ? 'Menina' : 'Menino'}, ${state.age} ${state.age === 1 ? 'ano' : 'anos'} — aparência ${agePhase} ajustada automaticamente.`;
+    }
+
+    let avatarCanvas;
+    let avatarGl;
+    let avatarProgram;
+    let sphereBuffer;
+    let sphereIndexBuffer;
+    let sphereIndexCount = 0;
+    const identityMatrix = () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+    function multiplyMatrix(a, b) {
+      const out = new Float32Array(16);
+      for (let column = 0; column < 4; column++) {
+        for (let row = 0; row < 4; row++) {
+          out[column * 4 + row] =
+            a[row] * b[column * 4] +
+            a[4 + row] * b[column * 4 + 1] +
+            a[8 + row] * b[column * 4 + 2] +
+            a[12 + row] * b[column * 4 + 3];
+        }
+      }
+      return out;
+    }
+    function translationMatrix(x, y, z) {
+      const matrix = identityMatrix();
+      matrix[12] = x; matrix[13] = y; matrix[14] = z;
+      return matrix;
+    }
+    function scaleMatrix(x, y, z) {
+      const matrix = identityMatrix();
+      matrix[0] = x; matrix[5] = y; matrix[10] = z;
+      return matrix;
+    }
+    function rotationMatrixY(angle) {
+      const matrix = identityMatrix();
+      const c = Math.cos(angle), s = Math.sin(angle);
+      matrix[0] = c; matrix[2] = -s; matrix[8] = s; matrix[10] = c;
+      return matrix;
+    }
+    function rotationMatrixZ(angle) {
+      const matrix = identityMatrix();
+      const c = Math.cos(angle), s = Math.sin(angle);
+      matrix[0] = c; matrix[1] = s; matrix[4] = -s; matrix[5] = c;
+      return matrix;
+    }
+    function perspectiveMatrix(fov, aspect, near, far) {
+      const f = 1 / Math.tan(fov / 2);
+      const range = 1 / (near - far);
+      return new Float32Array([
+        f / aspect,0,0,0, 0,f,0,0, 0,0,(near + far) * range,-1,
+        0,0,near * far * 2 * range,0
+      ]);
+    }
+    function createShader(gl, type, source) {
+      const shader = gl.createShader(type);
+      if (!shader) throw new Error('WebGL não conseguiu criar o shader do avatar.');
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        const message = gl.getShaderInfoLog(shader);
+        gl.deleteShader(shader);
+        throw new Error(`Falha ao compilar o shader 3D: ${message}`);
+      }
+      return shader;
+    }
+    function initAvatarRenderer() {
+      avatarCanvas = document.createElement('canvas');
+      avatarCanvas.id = 'avatarCanvas';
+      avatarCanvas.setAttribute('role','img');
+      avatarCanvas.setAttribute('aria-label','Avatar 3D personalizável sobre um prato giratório');
+      stage.replaceChildren(avatarCanvas);
+      avatarGl = avatarCanvas.getContext('webgl',{ antialias:true, preserveDrawingBuffer:true, alpha:true });
+      if (!avatarGl) throw new Error('Este navegador não disponibiliza WebGL para exibir o avatar 3D.');
+      const vertexSource = `
+        attribute vec3 aPosition;
+        attribute vec3 aNormal;
+        uniform mat4 uModel;
+        uniform mat4 uMvp;
+        uniform float uHeadShape;
+        varying vec3 vNormal;
+        void main() {
+          vec3 position = aPosition;
+          vec3 normal = aNormal;
+          if (uHeadShape > 0.5) {
+            float taper = mix(0.64,1.0,smoothstep(-1.0,0.35,aPosition.y));
+            position.xz *= taper;
+            normal.xz /= taper;
+          }
+          vec4 worldPosition = uModel * vec4(position,1.0);
+          vNormal = normalize(mat3(uModel) * normal);
+          gl_Position = uMvp * vec4(position,1.0);
+        }`;
+      const fragmentSource = `
+        precision mediump float;
+        uniform vec3 uColor;
+        varying vec3 vNormal;
+        void main() {
+          vec3 normal = normalize(vNormal);
+          vec3 light = normalize(vec3(-0.45,0.75,0.8));
+          float diffuse = max(dot(normal,light),0.0);
+          float shade = 0.78 + 0.22 * smoothstep(0.05,0.85,diffuse);
+          vec3 color = uColor * shade;
+          gl_FragColor = vec4(color,1.0);
+        }`;
+      const vertexShader = createShader(avatarGl,avatarGl.VERTEX_SHADER,vertexSource);
+      const fragmentShader = createShader(avatarGl,avatarGl.FRAGMENT_SHADER,fragmentSource);
+      avatarProgram = avatarGl.createProgram();
+      if (!avatarProgram) throw new Error('WebGL não conseguiu criar o programa do avatar 3D.');
+      avatarGl.attachShader(avatarProgram,vertexShader);
+      avatarGl.attachShader(avatarProgram,fragmentShader);
+      avatarGl.linkProgram(avatarProgram);
+      if (!avatarGl.getProgramParameter(avatarProgram,avatarGl.LINK_STATUS)) {
+        throw new Error(`Falha ao ligar o renderizador 3D: ${avatarGl.getProgramInfoLog(avatarProgram)}`);
+      }
+      const positions = [], normals = [], indices = [];
+      const rows = 24, columns = 32;
+      for (let row = 0; row <= rows; row++) {
+        const v = row / rows, phi = v * Math.PI;
+        for (let column = 0; column <= columns; column++) {
+          const u = column / columns, theta = u * Math.PI * 2;
+          const x = Math.sin(phi) * Math.cos(theta);
+          const y = Math.cos(phi);
+          const z = Math.sin(phi) * Math.sin(theta);
+          positions.push(x,y,z);
+          normals.push(x,y,z);
+        }
+      }
+      for (let row = 0; row < rows; row++) {
+        for (let column = 0; column < columns; column++) {
+          const first = row * (columns + 1) + column;
+          const second = first + columns + 1;
+          indices.push(first,second,first + 1,second,second + 1,first + 1);
+        }
+      }
+      sphereBuffer = avatarGl.createBuffer();
+      sphereIndexBuffer = avatarGl.createBuffer();
+      if (!sphereBuffer || !sphereIndexBuffer) throw new Error('WebGL não conseguiu alocar a geometria do avatar.');
+      avatarGl.bindBuffer(avatarGl.ARRAY_BUFFER,sphereBuffer);
+      avatarGl.bufferData(avatarGl.ARRAY_BUFFER,new Float32Array(positions.concat(normals)),avatarGl.STATIC_DRAW);
+      avatarGl.bindBuffer(avatarGl.ELEMENT_ARRAY_BUFFER,sphereIndexBuffer);
+      avatarGl.bufferData(avatarGl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),avatarGl.STATIC_DRAW);
+      sphereIndexCount = indices.length;
+      avatarGl.useProgram(avatarProgram);
+      avatarGl.enable(avatarGl.DEPTH_TEST);
+    }
+    function colorVector(hex) {
+      const value = hex.replace('#','');
+      return [parseInt(value.slice(0,2),16) / 255,parseInt(value.slice(2,4),16) / 255,parseInt(value.slice(4,6),16) / 255];
+    }
+    function drawAvatarPart(root, position, size, color, angleZ, headShape) {
+      const gl = avatarGl;
+      let model = multiplyMatrix(root,translationMatrix(position[0],position[1],position[2]));
+      if (angleZ) model = multiplyMatrix(model,rotationMatrixZ(angleZ));
+      model = multiplyMatrix(model,scaleMatrix(size[0],size[1],size[2]));
+      const projection = perspectiveMatrix(Math.PI / 3.9,avatarCanvas.width / avatarCanvas.height,.1,100);
+      const view = translationMatrix(0,.58,-8.4);
+      const mvp = multiplyMatrix(projection,multiplyMatrix(view,model));
+      gl.uniformMatrix4fv(gl.getUniformLocation(avatarProgram,'uModel'),false,model);
+      gl.uniformMatrix4fv(gl.getUniformLocation(avatarProgram,'uMvp'),false,mvp);
+      gl.uniform3fv(gl.getUniformLocation(avatarProgram,'uColor'),colorVector(color));
+      gl.uniform1f(gl.getUniformLocation(avatarProgram,'uHeadShape'),headShape ? 1 : 0);
+      gl.drawElements(gl.TRIANGLES,sphereIndexCount,gl.UNSIGNED_SHORT,0);
+    }
+    function renderAvatar3D() {
+      if (!avatarGl) initAvatarRenderer();
+      const gl = avatarGl;
+      const width = Math.max(1,Math.floor(avatarCanvas.clientWidth * window.devicePixelRatio));
+      const height = Math.max(1,Math.floor(avatarCanvas.clientHeight * window.devicePixelRatio));
+      if (avatarCanvas.width !== width || avatarCanvas.height !== height) {
+        avatarCanvas.width = width;
+        avatarCanvas.height = height;
+      }
+      gl.viewport(0,0,width,height);
+      const palette = stagePalettes[state.background] || stagePalettes.pink;
+      avatarStage.style.background = `linear-gradient(180deg,${palette[0]},${palette[1]})`;
+      gl.clearColor(0,0,0,0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(avatarProgram);
+      gl.bindBuffer(gl.ARRAY_BUFFER,sphereBuffer);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,sphereIndexBuffer);
+      const positionLocation = gl.getAttribLocation(avatarProgram,'aPosition');
+      const normalLocation = gl.getAttribLocation(avatarProgram,'aNormal');
+      gl.enableVertexAttribArray(positionLocation);
+      gl.enableVertexAttribArray(normalLocation);
+      gl.vertexAttribPointer(positionLocation,3,gl.FLOAT,false,0,0);
+      gl.vertexAttribPointer(normalLocation,3,gl.FLOAT,false,0,(25 * 33 * 3) * 4);
+      const ageScale = state.age <= 5 ? .88 : state.age <= 12 ? .94 : state.age <= 17 ? .97 : 1;
+      const ageTransform = multiplyMatrix(translationMatrix(0,3.5,0),multiplyMatrix(scaleMatrix(ageScale,ageScale,ageScale),translationMatrix(0,-3.5,0)));
+      const root = multiplyMatrix(rotationMatrixY(state.rotation * Math.PI / 180),ageTransform);
+      const skinLight = skinHighlights[state.skin] || '#ffe9db';
+      const skin = state.skin;
+      const hair = state.age >= 60 ? '#d9d3d5' : state.hairColor;
+      const shirt = state.shirt.color, pants = state.pants.color, dress = state.dress.color, shorts = state.shorts.color, shoes = state.shoes.color;
+      const part = (p,s,c,r,outlineScale) => {
+        const angle = r || 0;
+        avatarParts.push({ position:p,size:s,color:c,angle,headShape:false,outlineScale:outlineScale || 1.05 });
+      };
+      const avatarParts = [];
+      drawAvatarPart(identityMatrix(),[0,-3.77,0],[1.45,.18,.9],'#777894',0);
+      drawAvatarPart(identityMatrix(),[0,-3.65,0],[1.42,.15,.86],'#f4f3ff',0);
+      const clothed = state.outfitMode !== 'base';
+      const bodyColor = skin;
+      part([0,clothed ? -.4 : -.55,0],[.62,clothed ? .92 : 1.1,.43],clothed ? (state.outfitMode === 'dresses' ? dress : shirt) : bodyColor);
+      part([0,.15,0],[.22,.32,.24],skin,0,1);
+      part([-.72,-.5,0],[.23,.95,.22],skin,-.65);
+      part([.72,-.5,0],[.23,.95,.22],skin,.65);
+      part([-1.28,-1.2,.05],[.25,.17,.22],skin,0,1.015);
+      part([1.28,-1.2,.05],[.25,.17,.22],skin,0,1.015);
+      [-1,1].forEach(side => {
+        [-.13,-.04,.05,.14].forEach(offset => part([side * (1.37 + Math.abs(offset) * .45),-1.23 + Math.abs(offset) * .18,.08],[.1,.07,.11],skin,side * -.22,1.005));
+        part([side * 1.23,-1.35,.1],[.14,.08,.11],skin,side * -.65,1.005);
+      });
+      if (clothed && state.outfitMode !== 'dresses') {
+        const legColor = state.outfitMode === 'shorts' ? shorts : pants;
+        part([-.36,-2.34,0],[.29,state.outfitMode === 'shorts' ? .42 : 1.03,.3],legColor,-.14);
+        part([.36,-2.34,0],[.29,state.outfitMode === 'shorts' ? .42 : 1.03,.3],legColor,.14);
+      } else {
+        part([-.36,-2.36,0],[.31,1.03,.3],skin,-.14,1.015);
+        part([.36,-2.36,0],[.31,1.03,.3],skin,.14,1.015);
+      }
+      if (clothed && state.outfitMode === 'dresses') part([0,-.82,0],[.77,.98,.38],dress);
+      if (!clothed) {
+        part([0,-1.42,.28],[.58,.3,.04],'#f6f1ee',0,1);
+        part([0,-1.18,.36],[.47,.025,.018],'#dfd2cd',0,1);
+      }
+      part([-.46,-3.32,.1],[.34,.22,.52],clothed ? shoes : skin);
+      part([.46,-3.32,.1],[.34,.22,.52],clothed ? shoes : skin);
+      if (!clothed) {
+        [-1,1].forEach(side => {
+          [-.14,-.045,.055,.15].forEach(offset => part([side * .46 + offset,-3.35,.55],[.065,.055,.085],skin,0,1.005));
+        });
+        part([0,-1.12,.38],[.035,.045,.025],'#bd8376',0,1);
+      }
+      avatarParts.push({ position:[0,1.56,0],size:[1.18,1.22,.88],color:skin,angle:0,headShape:true,outlineScale:1.05 });
+      part([-1.07,1.48,.02],[.31,.38,.28],skin);
+      part([1.07,1.48,.02],[.31,.38,.28],skin);
+      part([-1.13,1.48,.22],[.17,.23,.09],'#d98d7e');
+      part([1.13,1.48,.22],[.17,.23,.09],'#d98d7e');
+      if (!clothed) {
+        part([-.43,1.63,.78],[.34,.4,.16],'#25202b');
+        part([.43,1.63,.78],[.34,.4,.16],'#25202b');
+        part([-.43,1.63,.91],[.29,.34,.12],'#ffffff');
+        part([.43,1.63,.91],[.29,.34,.12],'#ffffff');
+        part([-.46,1.19,.79],[.3,.19,.055],'#f18a91',0,1);
+        part([.46,1.19,.79],[.3,.19,.055],'#f18a91',0,1);
+      } else {
+        const eyeColors = ['#7f4e76','#4388c9','#bf4d80','#7185a6'];
+        const iris = eyeColors[['#513747','#9b5638','#d2a34e','#25223a','#e7799e'].indexOf(state.hairColor)] || '#4388c9';
+        part([-.43,1.63,.91],[.27,.33,.13],'#ffffff');
+        part([.43,1.63,.91],[.27,.33,.13],'#ffffff');
+        part([-.43,1.61,1.02],[.15,.2,.08],iris);
+        part([.43,1.61,1.02],[.15,.2,.08],iris);
+        part([-.48,1.72,1.09],[.06,.08,.04],'#ffffff');
+        part([.38,1.72,1.09],[.06,.08,.04],'#ffffff');
+      }
+      part([0,1.32,.87],[.065,.045,.06],'#ad706c');
+      part([0,1.03,.82],[.085,.025,.025],'#9c5552');
+      if (clothed) {
+        if (state.hairStyle === 'long' || state.hairStyle === 'twins') {
+          part([-.88,.75,-.03],[.22,.91,.32],hair,-.08);
+          part([.88,.75,-.03],[.22,.91,.32],hair,.08);
+        }
+        part([0,2.4,-.02],[1.05,.48,.84],hair);
+        if (state.hairStyle === 'bun') part([0,2.89,0],[.34,.32,.34],hair);
+        if (state.hairStyle === 'twins') {
+          part([-.89,2.34,0],[.28,.3,.3],hair);
+          part([.89,2.34,0],[.28,.3,.3],hair);
+        }
+        if (state.hairStyle === 'pony') part([.88,2.12,-.05],[.3,.65,.3],hair,-.2);
+        if (state.hairStyle === 'curly') {
+          [-.75,-.42,0,.42,.75].forEach((x,index) => part([x,2.45 + (index % 2) * .12,.1],[.22,.24,.2],hair));
+        }
+        if (state.accessories.has('bow')) part([.82,2.35,.76],[.24,.16,.12],'#f28eb5');
+        if (state.accessories.has('crown')) part([0,2.94,.04],[.48,.18,.4],'#f6cf62');
+        if (state.accessories.has('crossclips')) {
+          part([-.72,2.32,.62],[.15,.06,.04],'#ffffff',-.7);
+          part([.72,2.32,.62],[.15,.06,.04],'#ffffff',.7);
+        }
+        if (state.accessories.has('heartclips')) {
+          part([-.78,2.25,.62],[.12,.13,.06],'#f28eb5');
+          part([.78,2.25,.62],[.12,.13,.06],'#f28eb5');
+        }
+        if (state.accessories.has('headband')) part([0,2.59,.08],[.9,.1,.76],'#b43d54');
+        if (state.accessories.has('wings')) {
+          part([-1.05,.05,-.36],[.35,.72,.16],'#f5efff',-.35);
+          part([1.05,.05,-.36],[.35,.72,.16],'#f5efff',.35);
+        }
+        if (state.accessories.has('necklace')) {
+          part([0,.53,.42],[.32,.08,.07],'#f6cf62');
+          part([0,.36,.48],[.09,.12,.08],'#f28eb5');
+        }
+        if (state.accessories.has('bag')) {
+          part([1.12,-.4,.15],[.24,.34,.22],'#f6cf62');
+          part([.91,.05,.05],[.06,.47,.06],'#493b60',-.28);
+        }
+        if (state.accessories.has('glasses')) {
+          part([-.43,1.63,1.12],[.34,.36,.08],'#493b60');
+          part([.43,1.63,1.12],[.34,.36,.08],'#493b60');
+        }
+        if (state.accessories.has('headphones')) {
+          part([-.97,1.55,.02],[.19,.36,.22],'#f28eb5');
+          part([.97,1.55,.02],[.19,.36,.22],'#f28eb5');
+        }
+      }
+      avatarParts.forEach(({ position,size,angle,headShape,outlineScale }) => {
+        avatarGl.depthMask(false);
+        drawAvatarPart(root,position,size.map(value => value * outlineScale),'#593b36',angle,headShape);
+      });
+      avatarGl.depthMask(true);
+      avatarParts.forEach(({ position,size,color,angle,headShape }) => {
+        drawAvatarPart(root,position,size,color,angle,headShape);
+      });
+      document.querySelector('#avatarName').textContent = document.querySelector('#nameInput').value.trim() || 'Meu Avatar';
+      const agePhase = state.age <= 5 ? 'bebê/criança pequena' : state.age <= 12 ? 'criança' : state.age <= 17 ? 'adolescente' : state.age >= 60 ? 'adulto sênior' : 'adulto';
+      status.textContent = `${state.gender === 'girl' ? 'Menina' : 'Menino'}, ${state.age} ${state.age === 1 ? 'ano' : 'anos'} — aparência ${agePhase} ajustada automaticamente.`;
+    }
+    function renderAvatar() {
+      renderAvatarSvg();
+    }
+
+    function syncControls() {
+      document.querySelectorAll('[data-group]').forEach(button => {
+        button.setAttribute('aria-pressed', String(state[button.dataset.group] === button.dataset.value));
+      });
+      document.querySelectorAll('[data-accessory]').forEach(button => {
+        button.setAttribute('aria-pressed', String(state.accessories.has(button.dataset.accessory)));
+      });
+    }
+
+    function applyAvatarDrop(payload) {
+      if (!payload) return;
+      if (payload.type === 'group') {
+        state[payload.group] = payload.value;
+      } else if (payload.type === 'accessory') {
+        state.accessories.add(payload.accessory);
+      } else if (payload.type === 'wardrobe') {
+        const item = wardrobe[payload.category].find(option => option.id === payload.id);
+        if (!item) return;
+        if (payload.category === 'dresses') state.dress = item;
+        if (payload.category === 'shirts') state.shirt = item;
+        if (payload.category === 'pants') state.pants = item;
+        if (payload.category === 'shorts') state.shorts = item;
+        if (payload.category === 'shoes') state.shoes = item;
+        if (payload.category !== 'shoes') state.outfitMode = payload.category;
+      }
+      syncControls();
+      renderAvatar();
+      status.textContent = 'Item arrastado e aplicado ao avatar!';
+    }
+
+    function setupDragAndDrop() {
+      document.querySelectorAll('[data-group]').forEach(button => {
+        if (button.dataset.dragConfigured === 'true') return;
+        button.dataset.dragConfigured = 'true';
+        button.draggable = true;
+        button.addEventListener('dragstart', event => {
+          button.classList.add('dragging');
+          event.dataTransfer.effectAllowed = 'copy';
+          event.dataTransfer.setData('application/x-avatar-item', JSON.stringify({
+            type:'group',
+            group:button.dataset.group,
+            value:button.dataset.value
+          }));
+        });
+        button.addEventListener('dragend', () => button.classList.remove('dragging'));
+      });
+      document.querySelectorAll('[data-accessory]').forEach(button => {
+        if (button.dataset.dragConfigured === 'true') return;
+        button.dataset.dragConfigured = 'true';
+        button.draggable = true;
+        button.addEventListener('dragstart', event => {
+          button.classList.add('dragging');
+          event.dataTransfer.effectAllowed = 'copy';
+          event.dataTransfer.setData('application/x-avatar-item', JSON.stringify({
+            type:'accessory',
+            accessory:button.dataset.accessory
+          }));
+        });
+        button.addEventListener('dragend', () => button.classList.remove('dragging'));
+      });
+      document.querySelectorAll('[data-wardrobe-category]').forEach(button => {
+        if (button.dataset.dragConfigured === 'true') return;
+        button.dataset.dragConfigured = 'true';
+        button.draggable = true;
+        button.addEventListener('dragstart', event => {
+          button.classList.add('dragging');
+          event.dataTransfer.effectAllowed = 'copy';
+          event.dataTransfer.setData('application/x-avatar-item', JSON.stringify({
+            type:'wardrobe',
+            category:button.dataset.wardrobeCategory,
+            id:button.dataset.wardrobeId
+          }));
+        });
+        button.addEventListener('dragend', () => button.classList.remove('dragging'));
+      });
+    }
+
+    function renderWardrobe(category) {
+      const grid = document.querySelector('#wardrobeGrid');
+      grid.innerHTML = wardrobe[category].map(item => `
+        <button class="wardrobe-option" data-wardrobe-category="${category}" data-wardrobe-id="${item.id}" aria-pressed="${state[category === 'dresses' ? 'dress' : category === 'shirts' ? 'shirt' : category === 'pants' ? 'pants' : category === 'shorts' ? 'shorts' : 'shoes'].id === item.id}">
+          <span class="wardrobe-swatch" style="background:${item.color}"></span>
+          <span class="wardrobe-name">${item.name}</span>
+        </button>
+      `).join('');
+      document.querySelectorAll('[data-wardrobe-category]').forEach(button => {
+        button.addEventListener('click', () => {
+          const selectedCategory = button.dataset.wardrobeCategory;
+          const item = wardrobe[selectedCategory].find(option => option.id === button.dataset.wardrobeId);
+          if (selectedCategory === 'dresses') state.dress = item;
+          if (selectedCategory === 'shirts') state.shirt = item;
+          if (selectedCategory === 'pants') state.pants = item;
+          if (selectedCategory === 'shorts') state.shorts = item;
+          if (selectedCategory === 'shoes') state.shoes = item;
+          if (selectedCategory !== 'shoes') state.outfitMode = selectedCategory;
+          renderWardrobe(selectedCategory);
+          syncControls();
+          renderAvatar();
+        });
+      });
+      setupDragAndDrop();
+    }
+
+    document.querySelectorAll('[data-group]').forEach(button => {
+      button.addEventListener('click', () => {
+        state[button.dataset.group] = button.dataset.value;
+        syncControls();
+        renderAvatar();
+      });
+    });
+    document.querySelectorAll('[data-accessory]').forEach(button => {
+      button.addEventListener('click', () => {
+        const accessory = button.dataset.accessory;
+        state.accessories.has(accessory) ? state.accessories.delete(accessory) : state.accessories.add(accessory);
+        syncControls();
+        renderAvatar();
+      });
+    });
+    document.querySelectorAll('[data-category]').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('[data-category]').forEach(tab => tab.setAttribute('aria-pressed', 'false'));
+        button.setAttribute('aria-pressed', 'true');
+        renderWardrobe(button.dataset.category);
+      });
+    });
+    document.querySelector('#ageRange').addEventListener('input', event => {
+      state.age = Number(event.target.value);
+      document.querySelector('#ageOutput').value = String(state.age);
+      document.querySelector('#ageOutput').textContent = String(state.age);
+      renderAvatar();
+    });
+    document.querySelector('#rotationRange').addEventListener('input', event => {
+      state.rotation = Number(event.target.value);
+      document.querySelector('#rotationOutput').value = `${state.rotation}°`;
+      document.querySelector('#rotationOutput').textContent = `${state.rotation}°`;
+      renderAvatar();
+    });
+    document.querySelector('#nameInput').addEventListener('input', renderAvatar);
+
+    const avatarStage = document.querySelector('#avatarStage');
+    let rotatingAvatar = false;
+    let rotationStartX = 0;
+    let rotationStartAngle = 0;
+    avatarStage.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      rotatingAvatar = true;
+      rotationStartX = event.clientX;
+      rotationStartAngle = state.rotation;
+      avatarStage.setPointerCapture?.(event.pointerId);
+    });
+    avatarStage.addEventListener('pointermove', event => {
+      if (!rotatingAvatar) return;
+      state.rotation = ((rotationStartAngle + (event.clientX - rotationStartX) * 1.2) % 360 + 360) % 360;
+      document.querySelector('#rotationRange').value = String(Math.round(state.rotation));
+      document.querySelector('#rotationOutput').textContent = `${Math.round(state.rotation)}°`;
+      renderAvatar();
+    });
+    avatarStage.addEventListener('pointerup', event => {
+      rotatingAvatar = false;
+      avatarStage.releasePointerCapture?.(event.pointerId);
+    });
+    avatarStage.addEventListener('dragover', event => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      avatarStage.classList.add('drag-over');
+    });
+    avatarStage.addEventListener('dragleave', event => {
+      if (!avatarStage.contains(event.relatedTarget)) avatarStage.classList.remove('drag-over');
+    });
+    avatarStage.addEventListener('drop', event => {
+      event.preventDefault();
+      avatarStage.classList.remove('drag-over');
+      const data = event.dataTransfer.getData('application/x-avatar-item');
+      if (!data) return;
+      try {
+        applyAvatarDrop(JSON.parse(data));
+      } catch {
+        status.textContent = 'Não foi possível adicionar esse item.';
+      }
+    });
+
+    document.querySelector('#randomize').addEventListener('click', () => {
+      const pick = values => values[Math.floor(Math.random() * values.length)];
+      const groups = {
+        skin:['#f6d8c6','#e7b995','#c98861','#985d45','#653f34'],
+        hairStyle:['long','short','curly','bun','pony','twins'],
+        hairColor:['#513747','#9b5638','#d2a34e','#25223a','#e7799e'],
+        gender:['girl','boy'],
+        background:['pink','sky','mint','night']
+      };
+      Object.entries(groups).forEach(([group,values]) => { state[group] = pick(values); });
+      state.age = Math.floor(Math.random() * 90) + 1;
+      document.querySelector('#ageRange').value = String(state.age);
+      document.querySelector('#ageOutput').textContent = String(state.age);
+      state.shirt = pick(wardrobe.shirts);
+      state.pants = pick(wardrobe.pants);
+      state.dress = pick(wardrobe.dresses);
+      state.shorts = pick(wardrobe.shorts);
+      state.shoes = pick(wardrobe.shoes);
+      state.outfitMode = pick(['shirts','pants','dresses','shorts']);
+      state.accessories = new Set(['bow','glasses','crown','headphones','necklace','bag','crossclips','heartclips','headband','wings'].filter(() => Math.random() > .58));
+      syncControls();
+      renderAvatar();
+      status.textContent = 'Novo visual criado! Troque qualquer peça para personalizar mais.';
+    });
+
+    document.querySelector('#reset').addEventListener('click', () => {
+      Object.assign(state,{
+        skin:defaults.skin,
+        hairStyle:defaults.hairStyle,
+        hairColor:defaults.hairColor,
+        gender:defaults.gender,
+        age:defaults.age,
+        background:defaults.background,
+        outfitMode:defaults.outfitMode,
+        rotation:defaults.rotation,
+        shirt:defaults.shirt,
+        pants:defaults.pants,
+        dress:defaults.dress,
+        shorts:defaults.shorts,
+        shoes:defaults.shoes,
+        accessories:new Set(defaults.accessories)
+      });
+      document.querySelector('#nameInput').value = 'Luna';
+      document.querySelector('#ageRange').value = String(defaults.age);
+      document.querySelector('#ageOutput').textContent = String(defaults.age);
+      document.querySelector('#rotationRange').value = String(defaults.rotation);
+      document.querySelector('#rotationOutput').textContent = '0°';
+      syncControls();
+      renderAvatar();
+      status.textContent = 'Pronto! Seu avatar voltou ao visual inicial.';
+    });
+
+    document.querySelector('#download').addEventListener('click', () => {
+      const sourceSvg = document.querySelector('#avatarSvg');
+      if (!sourceSvg) {
+        status.textContent = 'Não foi possível preparar a imagem para exportação.';
+        return;
+      }
+      const svgText = new XMLSerializer().serializeToString(sourceSvg);
+      const svgBlob = new Blob([svgText], { type:'image/svg+xml;charset=utf-8' });
+      const sourceUrl = URL.createObjectURL(svgBlob);
+      const image = new Image();
+      image.onload = () => {
+        const exportCanvas = document.createElement('canvas');
+        exportCanvas.width = 720;
+        exportCanvas.height = 1000;
+        const exportContext = exportCanvas.getContext('2d');
+        if (!exportContext) {
+          URL.revokeObjectURL(sourceUrl);
+          status.textContent = 'Não foi possível preparar a imagem para exportação.';
+          return;
+        }
+        exportContext.drawImage(image,0,0,exportCanvas.width,exportCanvas.height);
+        exportCanvas.toBlob(file => {
+          URL.revokeObjectURL(sourceUrl);
+          if (!file) {
+            status.textContent = 'Não foi possível criar o arquivo PNG. Tente novamente.';
+            return;
+          }
+          const name = document.querySelector('#nameInput').value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'meu-avatar';
+          const downloadUrl = URL.createObjectURL(file);
+          const link = document.createElement('a');
+          link.href = downloadUrl;
+          link.download = `${name}-avatar.png`;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(downloadUrl),1000);
+          status.textContent = 'Avatar baixado em PNG. Você pode compartilhar ou imprimir!';
+        },'image/png');
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(sourceUrl);
+        status.textContent = 'Não foi possível preparar a imagem para exportação.';
+      };
+      image.src = sourceUrl;
+    });
+
+  </script>
+  <script>
+    (() => {
+      const stage = document.querySelector('#avatarStage');
+      const status = document.querySelector('#status');
+      const nameInput = document.querySelector('#nameInput');
+      const avatarName = document.querySelector('#avatarName');
+      const rotationRange = document.querySelector('#rotationRange');
+      const rotationOutput = document.querySelector('#rotationOutput');
+
+      if (!window.THREE || !window.THREE.OrbitControls) {
+        status.textContent = 'Não foi possível carregar o renderizador 3D.';
+        return;
+      }
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#ded2f6');
+      const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+      const defaultCameraPosition = new THREE.Vector3(8.8, 0.45, 0);
+      camera.position.copy(defaultCameraPosition);
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias:true,
+        alpha:false,
+        preserveDrawingBuffer:true
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1;
+      renderer.domElement.id = 'avatarCanvas';
+      renderer.domElement.setAttribute('role','img');
+      renderer.domElement.setAttribute('aria-label','Modelo 3D do avatar em visualização de 360 graus');
+      stage.replaceChildren(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.075;
+      controls.enablePan = false;
+      controls.rotateSpeed = 0.72;
+      controls.zoomSpeed = 0.78;
+      controls.minDistance = 6.2;
+      controls.maxDistance = 12;
+      controls.minPolarAngle = Math.PI * 0.23;
+      controls.maxPolarAngle = Math.PI * 0.68;
+      controls.target.set(0, 0.35, 0);
+      controls.update();
+
+      scene.add(new THREE.HemisphereLight('#fffaf7', '#c9cbd1', 1.65));
+      scene.add(new THREE.AmbientLight('#fff8f1', 1.05));
+      const keyLight = new THREE.DirectionalLight('#fffaf4', 0.9);
+      keyLight.position.set(0, 7, 6);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024,1024);
+      keyLight.shadow.camera.left = -5;
+      keyLight.shadow.camera.right = 5;
+      keyLight.shadow.camera.top = 6;
+      keyLight.shadow.camera.bottom = -5;
+      scene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight('#d9e7ff', 0.42);
+      rimLight.position.set(5, 3, -5);
+      scene.add(rimLight);
+
+      function mesh(geometry, material, position, scale, rotation) {
+        const object = new THREE.Mesh(geometry, material);
+        object.position.set(position[0],position[1],position[2]);
+        if (scale) object.scale.set(scale[0],scale[1],scale[2]);
+        if (rotation) object.rotation.set(rotation[0],rotation[1],rotation[2]);
+        object.castShadow = true;
+        object.receiveShadow = true;
+        return object;
+      }
+
+      let avatar = null;
+      let avatarMaterials = [];
+      let eyeOverlays = [];
+      const avatarSkinTextures = new WeakMap();
+      let selectedSkinColor = '#f6d8c6';
+      let selectedEyeColor = '#3978c8';
+
+      function findEyeLandmarks(avatarMesh, imageData, bounds) {
+        const geometry = avatarMesh.geometry;
+        const positions = geometry.attributes.position;
+        const uvs = geometry.attributes.uv;
+        const normals = geometry.attributes.normal;
+        const indices = geometry.index && geometry.index.array;
+        if (!positions || !uvs || !normals || !indices) return [];
+
+        const center = bounds.getCenter(new THREE.Vector3());
+        const size = bounds.getSize(new THREE.Vector3());
+        const scanTexture = flipY => {
+          const groups = [[], []];
+          const data = imageData.data;
+          for (let triangle = 0; triangle < indices.length; triangle += 3) {
+            const a = indices[triangle];
+            const b = indices[triangle + 1];
+            const c = indices[triangle + 2];
+            const x = (positions.getX(a) + positions.getX(b) + positions.getX(c)) / 3;
+            const y = (positions.getY(a) + positions.getY(b) + positions.getY(c)) / 3;
+            const z = (positions.getZ(a) + positions.getZ(b) + positions.getZ(c)) / 3;
+            if (
+              x < center.x + size.x * 0.1 ||
+              y < bounds.max.y - size.y * 0.48 ||
+              y > bounds.max.y - size.y * 0.14 ||
+              Math.abs(z - center.z) < size.z * 0.04
+            ) continue;
+
+            const u = (uvs.getX(a) + uvs.getX(b) + uvs.getX(c)) / 3;
+            const v = (uvs.getY(a) + uvs.getY(b) + uvs.getY(c)) / 3;
+            const px = Math.max(0, Math.min(imageData.width - 1, Math.floor(u * imageData.width)));
+            const normalizedY = flipY ? 1 - v : v;
+            const py = Math.max(0, Math.min(imageData.height - 1, Math.floor(normalizedY * imageData.height)));
+            const pixel = (py * imageData.width + px) * 4;
+            const red = data[pixel];
+            const green = data[pixel + 1];
+            const blue = data[pixel + 2];
+            if (
+              data[pixel + 3] < 240 ||
+              red < 210 ||
+              green < 210 ||
+              blue < 210 ||
+              Math.max(red, green, blue) - Math.min(red, green, blue) > 55
+            ) continue;
+
+            const group = z > center.z ? 1 : 0;
+            const normal = new THREE.Vector3(
+              (normals.getX(a) + normals.getX(b) + normals.getX(c)) / 3,
+              (normals.getY(a) + normals.getY(b) + normals.getY(c)) / 3,
+              (normals.getZ(a) + normals.getZ(b) + normals.getZ(c)) / 3
+            ).normalize();
+            groups[group].push({ position:new THREE.Vector3(x, y, z), normal });
+          }
+          return groups;
+        };
+
+        const sampleNormal = scanTexture(false);
+        const sampleFlipped = scanTexture(true);
+        const score = groups => Math.min(groups[0].length, groups[1].length);
+        const groups = score(sampleFlipped) > score(sampleNormal) ? sampleFlipped : sampleNormal;
+        if (groups[0].length < 3 || groups[1].length < 3) return [];
+
+        const eyes = groups.map(points => {
+          const position = new THREE.Vector3();
+          const normal = new THREE.Vector3();
+          const min = new THREE.Vector3(Infinity, Infinity, Infinity);
+          const max = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+          points.forEach(point => {
+            position.add(point.position);
+            normal.add(point.normal);
+            min.min(point.position);
+            max.max(point.position);
+          });
+          position.divideScalar(points.length);
+          normal.normalize();
+          const radius = Math.min(max.y - min.y, max.z - min.z) * 0.28;
+          return { position, normal, radius };
+        });
+        if (eyes.some(eye => eye.radius <= size.y * 0.008)) return [];
+
+        const sharedX = (eyes[0].position.x + eyes[1].position.x) / 2;
+        const sharedY = (eyes[0].position.y + eyes[1].position.y) / 2;
+        const middleZ = (eyes[0].position.z + eyes[1].position.z) / 2;
+        const halfEyeSpacing = Math.abs(eyes[1].position.z - eyes[0].position.z) / 2;
+        const sharedRadius = Math.min(eyes[0].radius, eyes[1].radius);
+        eyes.forEach((eye, index) => {
+          eye.position.set(
+            sharedX,
+            sharedY,
+            middleZ + (index === 0 ? -halfEyeSpacing : halfEyeSpacing)
+          );
+          eye.radius = sharedRadius;
+          if (eye.normal.dot(eye.position.clone().sub(center)) < 0) eye.normal.negate();
+        });
+        return eyes;
+      }
+
+      const avatarLoader = new THREE.GLTFLoader();
+      status.textContent = 'Carregando o modelo 3D do avatar...';
+      const modelUrl = ['localhost','127.0.0.1'].includes(window.location.hostname)
+        ? 'model.glb'
+        : 'https://github.com/CristianoRodr/AvatarAlice/releases/download/v1.0.0/model.glb';
+      avatarLoader.load(
+        modelUrl,
+        gltf => {
+          avatar = gltf.scene;
+          const bounds = new THREE.Box3().setFromObject(avatar);
+          const size = bounds.getSize(new THREE.Vector3());
+          const center = bounds.getCenter(new THREE.Vector3());
+          const targetHeight = 3.7;
+          const scale = targetHeight / size.y;
+          avatar.scale.setScalar(scale);
+          avatar.position.set(
+            -center.x * scale,
+            -2.52 - bounds.min.y * scale,
+            -center.z * scale
+          );
+          let eyeLandmarks = [];
+          avatar.traverse(object => {
+            if (!object.isMesh) return;
+            object.castShadow = true;
+            object.receiveShadow = true;
+            if (object.material) {
+              const materials = Array.isArray(object.material) ? object.material : [object.material];
+              materials.forEach(material => {
+                if (!avatarMaterials.includes(material)) avatarMaterials.push(material);
+                if (material.map && material.map.image) {
+                  const image = material.map.image;
+                  const width = image.naturalWidth || image.width;
+                  const height = image.naturalHeight || image.height;
+                  const canvas = document.createElement('canvas');
+                  canvas.width = width;
+                  canvas.height = height;
+                  const context = canvas.getContext('2d', { willReadFrequently:true });
+                  if (!context) throw new Error('Não foi possível preparar a textura da pele.');
+                  context.drawImage(image, 0, 0, width, height);
+                  const original = context.getImageData(0, 0, width, height);
+                  if (!eyeLandmarks.length) eyeLandmarks = findEyeLandmarks(object, original, bounds);
+                  const skinPixels = [];
+                  for (let index = 0; index < original.data.length; index += 4) {
+                    const red = original.data[index];
+                    const green = original.data[index + 1];
+                    const blue = original.data[index + 2];
+                    if (
+                      original.data[index + 3] > 40 &&
+                      red > 70 &&
+                      green > 30 &&
+                      red >= green - 20 &&
+                      green >= blue - 40 &&
+                      red - green < 230 &&
+                      green - blue < 160 &&
+                      red - blue > 20
+                    ) skinPixels.push(index);
+                  }
+                  const skinMap = material.map.clone();
+                  skinMap.image = canvas;
+                  skinMap.needsUpdate = true;
+                  material.map = skinMap;
+                  avatarSkinTextures.set(material, { context, original, skinPixels, skinMap });
+                }
+                material.side = THREE.DoubleSide;
+                if ('roughness' in material) {
+                  material.roughness = 1;
+                  material.roughnessMap = null;
+                }
+                if ('metalness' in material) {
+                  material.metalness = 0;
+                  material.metalnessMap = null;
+                }
+                material.needsUpdate = true;
+              });
+            }
+          });
+          eyeLandmarks.forEach(({ position, normal, radius }) => {
+            const iris = new THREE.Mesh(
+              new THREE.CircleGeometry(radius, 24),
+              new THREE.MeshBasicMaterial({
+                color:selectedEyeColor,
+                side:THREE.DoubleSide,
+                depthTest:true,
+                depthWrite:false
+              })
+            );
+            iris.position.copy(position).addScaledVector(normal, radius * 0.55);
+            iris.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+            iris.renderOrder = 3;
+            iris.name = 'customEyeOverlay';
+            eyeOverlays.push(iris);
+            avatar.add(iris);
+
+            const pupil = new THREE.Mesh(
+              new THREE.CircleGeometry(radius * 0.42, 16),
+              new THREE.MeshBasicMaterial({
+                color:'#332d35',
+                side:THREE.DoubleSide,
+                depthTest:true,
+                depthWrite:false
+              })
+            );
+            pupil.position.copy(iris.position).addScaledVector(normal, radius * 0.04);
+            pupil.quaternion.copy(iris.quaternion);
+            pupil.renderOrder = 4;
+            avatar.add(pupil);
+          });
+          scene.add(avatar);
+          applyAvatarSkinColor(selectedSkinColor);
+          renderer.render(scene,camera);
+          status.textContent = eyeOverlays.length === 2
+            ? 'Avatar 3D carregado — arraste para girar e use os controles para aproximar.'
+            : 'Avatar carregado, mas não foi possível localizar as íris na textura do modelo.';
+        },
+        undefined,
+        error => {
+          console.error('Falha ao carregar model.glb:',error);
+          status.textContent = 'Não foi possível carregar o modelo 3D. Abra o projeto por um servidor local (ex.: Live Server).';
+        }
+      );
+
+      function applyAvatarSkinColor(color) {
+        selectedSkinColor = color;
+        avatarMaterials.forEach(material => {
+          const skinTexture = avatarSkinTextures.get(material);
+          if (!skinTexture) return;
+          const output = skinTexture.context.createImageData(
+            skinTexture.original.width,
+            skinTexture.original.height
+          );
+          output.data.set(skinTexture.original.data);
+          const target = new THREE.Color(color);
+          skinTexture.skinPixels.forEach(index => {
+            const red = skinTexture.original.data[index];
+            const green = skinTexture.original.data[index + 1];
+            const blue = skinTexture.original.data[index + 2];
+            const brightness = Math.min(1, (red * 0.299 + green * 0.587 + blue * 0.114) / 205);
+            output.data[index] = target.r * 255 * brightness;
+            output.data[index + 1] = target.g * 255 * brightness;
+            output.data[index + 2] = target.b * 255 * brightness;
+          });
+          skinTexture.context.putImageData(output, 0, 0);
+          skinTexture.skinMap.needsUpdate = true;
+        });
+      }
+
+      document.querySelectorAll('[data-group="skin"]').forEach(button => {
+        button.addEventListener('click', () => {
+          document.querySelectorAll('[data-group="skin"]').forEach(option => option.setAttribute('aria-pressed', 'false'));
+          button.setAttribute('aria-pressed', 'true');
+          applyAvatarSkinColor(button.dataset.value);
+          status.textContent = `Cor da pele alterada para ${button.getAttribute('aria-label').toLowerCase()}.`;
+        });
+      });
+
+      document.querySelectorAll('[data-eye-color]').forEach(button => {
+        button.addEventListener('click', () => {
+          if (eyeOverlays.length !== 2) {
+            status.textContent = 'Não foi possível localizar as íris na textura do modelo.';
+            return;
+          }
+          document.querySelectorAll('[data-eye-color]').forEach(option => option.setAttribute('aria-pressed', 'false'));
+          button.setAttribute('aria-pressed', 'true');
+          selectedEyeColor = button.dataset.eyeColor;
+          eyeOverlays.forEach(overlay => {
+            overlay.material.color.set(selectedEyeColor);
+            overlay.material.needsUpdate = true;
+          });
+          status.textContent = `Cor dos olhos alterada para ${button.getAttribute('aria-label').toLowerCase().replace('olhos ', '')}.`;
+        });
+      });
+
+      const ground = mesh(
+        new THREE.CircleGeometry(2.25,64),
+        new THREE.ShadowMaterial({color:'#65556e',opacity:0.16}),
+        [0,-2.62,0],
+        [1,1,1],
+        [-Math.PI/2,0,0]
+      );
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      function resizeRenderer() {
+        const width = Math.max(1,stage.clientWidth);
+        const height = Math.max(420,stage.clientHeight);
+        renderer.setSize(width,height,false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      }
+
+      function resetView() {
+        controls.enableDamping = false;
+        camera.position.copy(defaultCameraPosition);
+        controls.target.set(0,-0.55,0);
+        controls.update();
+        controls.enableDamping = true;
+        rotationRange.value = '0';
+        rotationOutput.value = '0°';
+        rotationOutput.textContent = '0°';
+      }
+
+      function zoomBy(factor) {
+        const direction = new THREE.Vector3();
+        direction.subVectors(camera.position,controls.target);
+        const distance = THREE.MathUtils.clamp(direction.length() * factor,controls.minDistance,controls.maxDistance);
+        direction.normalize().multiplyScalar(distance);
+        camera.position.copy(controls.target).add(direction);
+        controls.update();
+      }
+
+      controls.addEventListener('change', () => {
+        const azimuth = Math.atan2(camera.position.z - controls.target.z, camera.position.x - controls.target.x);
+        let degrees = THREE.MathUtils.radToDeg(azimuth);
+        degrees = ((degrees % 360) + 360) % 360;
+        rotationRange.value = String(Math.round(degrees));
+        rotationOutput.value = `${Math.round(degrees)}°`;
+        rotationOutput.textContent = `${Math.round(degrees)}°`;
+      });
+
+      rotationRange.addEventListener('input', event => {
+        const degrees = Number(event.target.value);
+        const radians = THREE.MathUtils.degToRad(degrees);
+        const radius = camera.position.distanceTo(controls.target);
+        camera.position.set(
+          controls.target.x + Math.cos(radians) * radius,
+          camera.position.y,
+          controls.target.z + Math.sin(radians) * radius
+        );
+        controls.update();
+        rotationOutput.value = `${degrees}°`;
+        rotationOutput.textContent = `${degrees}°`;
+      });
+
+      document.querySelector('#resetView').addEventListener('click',resetView);
+      document.querySelector('#zoomIn').addEventListener('click',() => zoomBy(0.86));
+      document.querySelector('#zoomOut').addEventListener('click',() => zoomBy(1.16));
+      nameInput.addEventListener('input', () => {
+        avatarName.textContent = nameInput.value.trim() || 'Meu Avatar';
+      });
+      avatarName.textContent = nameInput.value.trim() || 'Meu Avatar';
+
+      document.querySelector('#download').addEventListener('click', () => {
+        renderer.render(scene,camera);
+        renderer.domElement.toBlob(blob => {
+          if (!blob) {
+            status.textContent = 'Não foi possível criar o arquivo PNG.';
+            return;
+          }
+          const name = nameInput.value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'meu-avatar';
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = `${name}-avatar-3d.png`;
+          document.body.append(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url),1000);
+          status.textContent = 'Avatar 3D baixado em PNG.';
+        },'image/png');
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        controls.update();
+        renderer.render(scene,camera);
+      }
+
+      window.addEventListener('resize',resizeRenderer);
+      resizeRenderer();
+      resetView();
+      animate();
+    })();
+  </script>
+</body>
+</html>
