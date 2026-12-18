@@ -1330,11 +1330,8 @@
 
       const avatarLoader = new THREE.GLTFLoader();
       status.textContent = 'Carregando o modelo 3D do avatar...';
-      const modelUrl = ['localhost','127.0.0.1'].includes(window.location.hostname)
-        ? 'model.glb'
-        : 'https://github.com/CristianoRodr/AvatarAlice/releases/download/v1.0.0/model.glb';
       avatarLoader.load(
-        modelUrl,
+        'model.glb',
         gltf => {
           avatar = gltf.scene;
           const bounds = new THREE.Box3().setFromObject(avatar);
@@ -1444,8 +1441,15 @@
         },
         undefined,
         error => {
+          const responseStatus = error && error.target && error.target.status;
           console.error('Falha ao carregar model.glb:',error);
-          status.textContent = 'Não foi possível carregar o modelo 3D. Abra o projeto por um servidor local (ex.: Live Server).';
+          if (window.location.protocol === 'file:') {
+            status.textContent = 'Não foi possível carregar o modelo 3D. Abra o projeto por um servidor local (ex.: Live Server).';
+          } else if (responseStatus === 404) {
+            status.textContent = 'Modelo 3D não publicado: inclua model.glb ao lado de index.html no site.';
+          } else {
+            status.textContent = 'Falha ao carregar o modelo 3D. Verifique a conexão e se model.glb foi publicado junto com o site.';
+          }
         }
       );
 
